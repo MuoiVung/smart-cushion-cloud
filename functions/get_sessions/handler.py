@@ -27,13 +27,30 @@ def handler(event, context):
     from_date = params.get("from", "2020-01-01")
     to_date   = params.get("to",   "2099-12-31")
 
-    logger.info("getSessions device=%s from=%s to=%s", device_id, from_date, to_date)
+    limit     = int(params.get("limit", 100))
+    offset    = int(params.get("offset", 0))
+
+    logger.info("getSessions device=%s from=%s to=%s limit=%d offset=%d", device_id, from_date, to_date, limit, offset)
 
     table = dynamodb.Table(SESSIONS_TABLE)
     response = table.query(
         KeyConditionExpression=Key("device_id").eq(device_id),
         FilterExpression=Attr("date").between(from_date, to_date),
     )
+
+    all_items = response.get("Items", [])
+    total_count = len(all_items)
+
+    # Calculate Global Aggregates for the entire 30-day range
+    global_total_sec = sum(int(s.get("duration_sec", 0)) for s in all_items)
+    global_poor_sec  = sum(int(s.get("poor_posture_duration_sec", 0)) for s in all_items)
+    global_alerts    = sum(int(s.get("alert_count", 0)) for s in all_items)
+
+    # Sort descending (newest first)
+    all_items.sort(key=lambda x: x.get("start_time_iso", ""), reverse=True)
+
+    # Apply pagination (slicing)
+    paged_items = all_items[offset : offset + limit]
 
     sessions = [
         {
@@ -44,9 +61,8 @@ def handler(event, context):
             "poor_posture_duration_sec": int(s.get("poor_posture_duration_sec", 0)),
             "alert_count":              int(s.get("alert_count", 0)),
         }
-        for s in response.get("Items", [])
+        for s in paged_items
     ]
-    sessions.sort(key=lambda x: x["start_time_iso"])
 
     return {
         "statusCode": 200,
@@ -54,6 +70,12 @@ def handler(event, context):
         "body":       json.dumps({
             "schema_version": "1.0",
             "device_id":      device_id,
+            "total_count":    total_count,
+            "aggregates": {
+                "total_duration_sec": global_total_sec,
+                "total_poor_duration_sec": global_poor_sec,
+                "total_alerts": global_alerts
+            },
             "sessions":       sessions,
         }),
     }
