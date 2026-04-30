@@ -1,0 +1,11 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "smart-cushion-cloud"
+resolve_s3 = true
+s3_prefix = "smart-cushion-cloud"
+capabilities = "CAPABILITY_IAM"
+image_repositories = []
+
+[default.global.parameters]
+region = "ap-southeast-1"

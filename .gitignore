@@ -1,0 +1,19 @@
+# SAM build artifacts
+.aws-sam/
+
+# SAM config (contains stack name but no secrets — safe to commit)
+# samconfig.toml  ← intentionally NOT ignored
+
+# AWS credentials (NEVER commit)
+*.csv
+.env
+.aws/
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+
+# OS
+.DS_Store
+Thumbs.db
