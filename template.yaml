@@ -13,39 +13,9 @@ Globals:
         CONNECTIONS_TABLE: smart-cushion-ws-connections
 
 # ─── DynamoDB Tables ────────────────────────────────────────────────────────
+# NOTE: smart-cushion-sessions and smart-cushion-daily-summary were created
+#       manually in AWS Console — only the WebSocket connections table is new.
 Resources:
-
-  SessionsTable:
-    Type: AWS::DynamoDB::Table
-    Properties:
-      TableName: smart-cushion-sessions
-      BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions:
-        - AttributeName: device_id
-          AttributeType: S
-        - AttributeName: session_id
-          AttributeType: S
-      KeySchema:
-        - AttributeName: device_id
-          KeyType: HASH
-        - AttributeName: session_id
-          KeyType: RANGE
-
-  DailySummaryTable:
-    Type: AWS::DynamoDB::Table
-    Properties:
-      TableName: smart-cushion-daily-summary
-      BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions:
-        - AttributeName: device_id
-          AttributeType: S
-        - AttributeName: date
-          AttributeType: S
-      KeySchema:
-        - AttributeName: device_id
-          KeyType: HASH
-        - AttributeName: date
-          KeyType: RANGE
 
   WsConnectionsTable:
     Type: AWS::DynamoDB::Table
