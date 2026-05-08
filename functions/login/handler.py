@@ -35,17 +35,32 @@ def handler(event, context):
                 }
             })
 
-        if user and user.get('password') == password:
-            return response(200, {
-                "message": "Login successful",
-                "user": {
-                    "username": username, 
-                    "role": user.get('role', 'user'),
-                    "gems": user.get('gems', 0),
-                    "collection": user.get('collection', []),
-                    "free_spins": user.get('free_spins', 10)
-                }
-            })
+        import datetime
+        today = datetime.date.today().isoformat()
+        
+        # Reset free spins if it's a new day
+        last_date = user.get('last_spin_date', '')
+        free_spins = int(user.get('free_spins', 0))
+        
+        if last_date != today:
+            free_spins = 10
+            # Update DB immediately so it's consistent
+            table.update_item(
+                Key={'username': username},
+                UpdateExpression="set free_spins = :fs, last_spin_date = :ld",
+                ExpressionAttributeValues={':fs': free_spins, ':ld': today}
+            )
+
+        return response(200, {
+            "message": "Login successful",
+            "user": {
+                "username": username, 
+                "role": user.get('role', 'user'),
+                "gems": user.get('gems', 0),
+                "collection": user.get('collection', []),
+                "free_spins": free_spins
+            }
+        })
 
         return response(401, {"message": "Invalid credentials"})
 
