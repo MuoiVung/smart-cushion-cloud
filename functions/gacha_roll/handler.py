@@ -7,9 +7,16 @@ table = dynamodb.Table('smart-cushion-users')
 
 # Định nghĩa các bậc Sticker
 STICKERS = {
-    'R':   ['Hot Spring Capy', 'Crown Capy', 'Flex Capy'],
-    'SR':  ['Flat Capy', 'Sleepy Capy', 'Bandage Capy'],
-    'SSR': ['Running Capy', 'Dumbbell Capy', 'Iceberge Capy']
+    'R': [
+        'Basic Happy', 'Basic Neutral', 'Basic Sad', 'Sleepy', 
+        'Hungry', 'Cool', 'Angry', 'Blushing'
+    ],
+    'SR': [
+        'Hot Spring', 'Chef', 'Gamer', 'Wizard', 'Detective'
+    ],
+    'SSR': [
+        'Flex', 'Astronaut', 'King'
+    ]
 }
 
 def handler(event, context):
