@@ -28,9 +28,9 @@ def handler(event, context):
             user = {
                 "username": "smartcushion", 
                 "role": "admin",
-                "gems": 500,
+                "gems": 0,
                 "collection": [],
-                "free_spins": 10,
+                "free_spins": 0,
                 "last_spin_date": ""
             }
 
@@ -60,9 +60,9 @@ def handler(event, context):
             "user": {
                 "username": username, 
                 "role": user.get('role', 'user'),
-                "gems": user.get('gems', 0),
-                "collection": user.get('collection', []),
-                "free_spins": free_spins
+                "gems": int(user.get('gems', 0)),
+                "collection": list(user.get('collection', [])),
+                "free_spins": int(free_spins)
             }
         })
 

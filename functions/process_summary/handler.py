@@ -2,6 +2,8 @@
 Lambda: processSummary
 Triggered by IoT Rule on topic: cushion/{device_id}/summary
 Saves session record to DynamoDB and atomically updates daily aggregate.
+Also calculates and awards Gems to the user.
+Logic: 1 Gem every 10 seconds of GOOD posture sitting.
 """
 import json
 import boto3
@@ -14,8 +16,8 @@ logger.setLevel(logging.INFO)
 dynamodb = boto3.resource("dynamodb")
 SESSIONS_TABLE    = "smart-cushion-sessions"
 DAILY_TABLE       = "smart-cushion-daily-summary"
+USERS_TABLE       = "smart-cushion-users"
 POSTURE_FIELDS    = ["nup","lf","lb","lfsr","lfsl","crl","cll","crll","clll"]
-
 
 def handler(event, context):
     logger.info("Summary received: %s", json.dumps(event))
@@ -44,7 +46,29 @@ def handler(event, context):
     })
     logger.info("Saved session %s", session_id)
 
-    # 2. Atomically increment daily aggregate using SET + if_not_exists to handle nested Map
+    # 2. Good Posture Gem Calculation (1 gem per 10 seconds of good posture)
+    good_duration = duration - poor
+    earned_gems = good_duration // 10
+
+    # 3. Update User Gems (Hardcoded to smartcushion for demo)
+    target_username = "smartcushion" 
+    
+    try:
+        dynamodb.Table(USERS_TABLE).update_item(
+            Key={'username': target_username},
+            UpdateExpression="SET gems = if_not_exists(gems, :zero) + :inc, last_session_reward = :lsr, last_session_id = :sid",
+            ExpressionAttributeValues={
+                ':inc': earned_gems,
+                ':zero': 0,
+                ':lsr': earned_gems,
+                ':sid': session_id
+            }
+        )
+        logger.info("Awarded %d gems to %s (10s Good Posture rule)", earned_gems, target_username)
+    except Exception as e:
+        logger.error("Failed to award gems: %s", str(e))
+
+    # 4. Atomically update daily aggregate
     set_parts = [
         "total_sitting_duration_sec = if_not_exists(total_sitting_duration_sec, :zero) + :ts",
         "poor_posture_duration_sec = if_not_exists(poor_posture_duration_sec, :zero) + :ps",
@@ -54,24 +78,12 @@ def handler(event, context):
     ]
     vals = {":ts": duration, ":ps": poor, ":ac": alerts, ":sc": 1, ":sv": "1.0", ":zero": 0}
 
-    # Initialize the nested map if it doesn't exist
-    # Note: To avoid errors, we'll initialize the map structure first if it's a new record
-    # Actually, the most robust way to keep nested structure in 1-call is to use top-level fields 
-    # but since you want nested, we'll ensure the map is initialized.
-    
-    # Let's use a simpler way: Initialize the Map in the SET if it's missing
-    # But DynamoDB SET path = if_not_exists(path, :zero) + :val only works for numbers.
-    
-    # Correction: To keep the nested structure and handle the FIRST session of the day:
-    # We will use a conditional update or just use the nested fields.
     for f in POSTURE_FIELDS:
         field_name = f"{f}_duration_sec"
         key_name   = f":{f}"
         set_parts.append(f"posture_breakdown.{field_name} = if_not_exists(posture_breakdown.{field_name}, :zero) + {key_name}")
         vals[key_name] = int(breakdown.get(field_name, 0))
 
-    # Before we can update nested fields, the parent 'posture_breakdown' must exist.
-    # So we'll add a part to initialize the map itself if missing.
     update_expr = "SET " + ", ".join(set_parts)
     
     try:
@@ -80,13 +92,8 @@ def handler(event, context):
             UpdateExpression=update_expr,
             ExpressionAttributeValues=vals,
         )
-    except dynamodb.meta.client.exceptions.ConditionalCheckFailedException:
-        # If it fails, it might be because the parent map is missing.
-        # This is the tricky part of DynamoDB nested updates.
-        pass
     except Exception as e:
         if "document path" in str(e).lower():
-            # Parent map 'posture_breakdown' is missing. Initialize the whole item.
             full_item = {
                 "device_id": device_id,
                 "date": date,
@@ -99,6 +106,6 @@ def handler(event, context):
             }
             dynamodb.Table(DAILY_TABLE).put_item(Item=full_item)
         else:
-            raise e
-    logger.info("Updated daily summary for %s on %s", device_id, date)
+            logger.error("Failed to update daily summary: %s", str(e))
+
     return {"statusCode": 200}

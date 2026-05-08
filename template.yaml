@@ -116,6 +116,22 @@ Resources:
             Path:      /user/gems
             Method:    POST
 
+  GetUserInfoFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: SmartCushion-GetUserInfo
+      CodeUri:      functions/get_user_info/
+      Handler:      handler.handler
+      Policies:
+        - AmazonDynamoDBFullAccess
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            RestApiId: !Ref RestApi
+            Path:      /user/profile
+            Method:    GET
+
 # ─── Lambda: REST API ────────────────────────────────────────────────────────
 
   GetSessionsFn:
