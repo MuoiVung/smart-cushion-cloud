@@ -1,5 +1,6 @@
 import json
 import boto3
+import datetime
 from boto3.dynamodb.conditions import Key
 
 dynamodb = boto3.resource('dynamodb')
@@ -18,24 +19,29 @@ def handler(event, context):
         if not username or not password:
             return response(400, {"message": "Username and password are required"})
 
-        # Truy vấn user từ DynamoDB
+        # Truy vấn user từ DynamoDB - Boto3 uses 'Item' (capitalized)
         res = table.get_item(Key={'username': username})
-        user = res.get('item')
+        user = res.get('Item')
 
-        # Nếu chưa có user nào (lần đầu chạy), cho phép smartcushion/smartcushion
+        # Fallback cho smartcushion nếu chưa có trong DB
         if not user and username == 'smartcushion' and password == 'smartcushion':
-            return response(200, {
-                "message": "Login successful (Initial Admin)",
-                "user": {
-                    "username": "smartcushion", 
-                    "role": "admin",
-                    "gems": 500,
-                    "collection": [],
-                    "free_spins": 10
-                }
-            })
+            user = {
+                "username": "smartcushion", 
+                "role": "admin",
+                "gems": 500,
+                "collection": [],
+                "free_spins": 10,
+                "last_spin_date": ""
+            }
 
-        import datetime
+        if not user:
+            return response(401, {"message": "Invalid credentials"})
+
+        # Simple password check (assuming password is same as username for this demo)
+        # In real app, use hashing!
+        if password != username and username != 'smartcushion':
+             return response(401, {"message": "Invalid credentials"})
+
         today = datetime.date.today().isoformat()
         
         # Reset free spins if it's a new day
@@ -44,12 +50,10 @@ def handler(event, context):
         
         if last_date != today:
             free_spins = 10
-            # Update DB immediately so it's consistent
-            table.update_item(
-                Key={'username': username},
-                UpdateExpression="set free_spins = :fs, last_spin_date = :ld",
-                ExpressionAttributeValues={':fs': free_spins, ':ld': today}
-            )
+            # Update DB
+            user['free_spins'] = free_spins
+            user['last_spin_date'] = today
+            table.put_item(Item=user)
 
         return response(200, {
             "message": "Login successful",
@@ -62,10 +66,8 @@ def handler(event, context):
             }
         })
 
-        return response(401, {"message": "Invalid credentials"})
-
     except Exception as e:
-        print(f"Error: {e}")
+        print(f"Login Error: {e}")
         return response(500, {"message": "Internal server error"})
 
 def response(status_code, body):
