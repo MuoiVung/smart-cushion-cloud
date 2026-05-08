@@ -17,6 +17,18 @@ Globals:
 #       manually in AWS Console — only the WebSocket connections table is new.
 Resources:
 
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: smart-cushion-users
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: username
+          AttributeType: S
+      KeySchema:
+        - AttributeName: username
+          KeyType: HASH
+
   WsConnectionsTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -51,6 +63,58 @@ Resources:
       Handler:      handler.handler
       Policies:
         - AmazonDynamoDBFullAccess
+
+# ─── Lambda: Auth & User ─────────────────────────────────────────────────────
+
+  LoginFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: SmartCushion-Login
+      CodeUri:      functions/login/
+      Handler:      handler.handler
+      Policies:
+        - AmazonDynamoDBFullAccess
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            RestApiId: !Ref RestApi
+            Path:      /login
+            Method:    POST
+
+# ─── Lambda: Gamification ───────────────────────────────────────────────────
+
+  GachaRollFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: SmartCushion-GachaRoll
+      CodeUri:      functions/gacha_roll/
+      Handler:      handler.handler
+      Policies:
+        - AmazonDynamoDBFullAccess
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            RestApiId: !Ref RestApi
+            Path:      /gacha/roll
+            Method:    POST
+
+  AddGemsFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: SmartCushion-AddGems
+      CodeUri:      functions/add_gems/
+      Handler:      handler.handler
+      Policies:
+        - AmazonDynamoDBFullAccess
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            RestApiId: !Ref RestApi
+            Path:      /user/gems
+            Method:    POST
 
 # ─── Lambda: REST API ────────────────────────────────────────────────────────
 
@@ -96,7 +160,7 @@ Resources:
       Cors:
         AllowOrigin:  "'*'"
         AllowHeaders: "'Content-Type,X-Api-Key'"
-        AllowMethods: "'GET,OPTIONS'"
+        AllowMethods: "'GET,POST,OPTIONS'"
 
 # ─── Lambda: WebSocket ──────────────────────────────────────────────────────
 
