@@ -17,7 +17,7 @@ dynamodb = boto3.resource("dynamodb")
 SESSIONS_TABLE    = "smart-cushion-sessions"
 DAILY_TABLE       = "smart-cushion-daily-summary"
 USERS_TABLE       = "smart-cushion-users"
-POSTURE_FIELDS    = ["nup","lf","lb","lfsr","lfsl","crl","cll","crll","clll"]
+POSTURE_FIELDS    = ["upright", "forward", "backward", "right", "left"]
 
 def handler(event, context):
     logger.info("Summary received: %s", json.dumps(event))

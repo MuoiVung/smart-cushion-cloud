@@ -15,7 +15,7 @@ logger.setLevel(logging.INFO)
 dynamodb = boto3.resource("dynamodb")
 SESSIONS_TABLE = "smart-cushion-sessions"
 DAILY_TABLE    = "smart-cushion-daily-summary"
-POSTURE_FIELDS = ["nup", "lf", "lb", "lfsr", "lfsl", "crl", "cll", "crll", "clll"]
+POSTURE_FIELDS = ["upright", "forward", "backward", "right", "left"]
 
 CORS = {
     "Access-Control-Allow-Origin":  "*",
