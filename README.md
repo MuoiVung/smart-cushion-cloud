@@ -1,98 +1,132 @@
-# Smart Cushion Cloud ☁️
+# ☁️ Smart Cushion Cloud Backend
 
-AWS Lambda + API Gateway backend for Smart Cushion historical data and WebSocket relay.
+### Serverless Persistence, APIs, and Gamification Economy
 
-## Architecture
+The AWS Serverless backend for the Smart Cushion ecosystem. This repository handles persistent historical data, real-time IoT integration, gamification rewards (Gems calculation), and REST APIs.
 
+<p align="center">
+  <b>AWS Lambda ｜ API Gateway ｜ DynamoDB ｜ AWS IoT Core ｜ Serverless Application Model</b>
+</p>
+
+---
+
+## 🔗 Project Links
+
+| Item                    | Link                                                                                          |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| 🌐 Project Website      | [https://tonguyentanphuong.github.io/smart-cushion-web/](https://github.com/tonguyentanphuong/smart-cushion-web) |
+| 🧑‍💻 Cloud Repository   | [https://github.com/MuoiVung/smart-cushion-cloud](https://github.com/MuoiVung/smart-cushion-cloud) |
+| 📱 App Dashboard Repo   | [https://github.com/MuoiVung/smart-cushion-app](https://github.com/MuoiVung/smart-cushion-app)    |
+| ⚙️ Main Architecture    | [https://github.com/MuoiVung/smart-cushion](https://github.com/MuoiVung/smart-cushion)            |
+
+---
+
+## 📌 Project Overview
+
+While the Fog Node handles real-time AI and latency-sensitive feedback, the Cloud Layer focuses on long-term data management and cross-device syncing.
+
+Using **AWS Serverless infrastructure**, the system only incurs costs when data is actively being written or read, making it highly economical. When a user finishes a sitting session, the Fog Node sends a summary payload to AWS IoT Core. AWS Lambda functions automatically calculate how much time was spent in a healthy posture, convert that duration into **Gems**, and store the history in **DynamoDB**.
+
+This repository includes:
+* 🚀 **Infrastructure as Code** — Managed via AWS SAM.
+* 📦 **Serverless Compute** — Python Lambda functions for session processing.
+* 🗄️ **NoSQL Persistence** — DynamoDB tables for user profiles and session logs.
+* 🔌 **API Integration** — API Gateway REST endpoints and WebSocket definitions.
+
+---
+
+## 🛠️ Technology Stack
+
+| Layer              | Tools / Components                             |
+| ------------------ | ---------------------------------------------- |
+| Infrastructure     | AWS SAM (Serverless Application Model)         |
+| Compute            | AWS Lambda (Python 3.9)                        |
+| Database           | Amazon DynamoDB (NoSQL)                        |
+| IoT Ingestion      | AWS IoT Core (MQTT Rules)                      |
+| API Layer          | Amazon API Gateway (REST & WebSockets)         |
+
+---
+
+## 💡 Motivation
+
+Maintaining a traditional monolithic server (e.g., an EC2 instance) to handle sporadic IoT data uploads and mobile app API requests is highly inefficient and expensive. 
+
+By migrating to a **Serverless Architecture**, CapyCushion achieves:
+* 📉 **Zero Baseline Cost:** We only pay for the exact milliseconds our Lambda functions execute.
+* 📈 **Infinite Scalability:** If thousands of cushions upload sessions simultaneously, AWS automatically scales the Lambda concurrency.
+* 🔒 **Security:** AWS IoT Core provides robust TLS certificate-based authentication for the Fog Nodes.
+
+---
+
+## 🧩 System Architecture (Cloud)
+
+### Data Workflow
+
+| Phase       | Action                                                       |
+| ----------- | --------------------------------------------------------------- |
+| **1. Ingestion**| AWS IoT Core receives a `cushion/+/summary` MQTT payload from the Fog Node when a session ends. |
+| **2. Trigger**  | An AWS IoT Rule matches the topic and triggers the `ProcessSummary` Lambda function. |
+| **3. Logic**    | Lambda calculates Gems: `Total Upright Time (s) / 10 = Gems`. |
+| **4. Storage**  | Lambda saves the detailed session log and updates the user's Gem balance in DynamoDB. |
+| **5. Retrieval**| The React App calls API Gateway (`GET /sessions`), triggering the `GetSessions` Lambda. |
+
+---
+
+## 🗂️ Repository Structure
+
+```text
+smart-cushion-cloud/
+│
+├── README.md
+├── template.yaml            (AWS SAM Infrastructure Definition & Resources)
+├── samconfig.toml           (Deployment configuration and parameters)
+├── CLOUD_GUIDE.md           (Internal documentation and API contracts)
+│
+└── functions/               (Lambda Source Code)
+    ├── ProcessSummary/      (Calculates Gems & saves session to DynamoDB)
+    ├── ProcessEvent/        (Logs real-time state changes from IoT Core)
+    ├── GetSessions/         (REST API backend for app history view)
+    ├── GetDailySummary/     (REST API backend for app chart aggregations)
+    ├── WebSocketAuth/       (API Gateway WebSocket $connect handling)
+    └── WebSocketMessaging/  (API Gateway WebSocket route broadcasting)
 ```
-Fog Node (MQTT TLS) ──► AWS IoT Core
-                              │
-                    ┌─────────┴──────────┐
-                  IoT Rule            IoT Rule
-               (summary topic)     (event topic)
-                    │                   │
-             Lambda: ProcessSummary  Lambda: ProcessEvent
-                    │
-                DynamoDB ◄──────────────────────────────┐
-         (sessions + daily-summary)                     │
-                    │                             Lambda: GetSessions
-                    └──────────────────────────── Lambda: GetDailySummary
-                                                         │
-                                                  API Gateway REST
-                                                         │
-                                                      Web App
 
-Fog Node (WebSocket Client) ──► API Gateway WebSocket ──► Web App (Live Monitor)
-                                  (Lambda: ws_connect/disconnect/message)
-```
+---
 
-## Deploy with AWS SAM
+## 🚀 Deployment Guide
 
-### Prerequisites
-```bash
-pip install aws-sam-cli
-aws configure   # enter your AWS credentials
-```
+### 1. Prerequisites
+1. **AWS CLI** configured:
+   ```bash
+   aws configure   # Provide AWS Access Key, Secret Key, and Region
+   ```
+2. **AWS SAM CLI** installed:
+   ```bash
+   pip install aws-sam-cli
+   ```
 
-### Build & Deploy
-```bash
-cd smart-cushion-cloud
-sam build
-sam deploy --guided   # first time; follow prompts
-                      # Stack name: smart-cushion-cloud
-                      # Region:     ap-southeast-1
-```
+### 2. Build & Deploy
+1. Build the deployment package (resolves Python dependencies for Lambdas):
+   ```bash
+   sam build
+   ```
+2. Deploy the stack (Interactive Mode):
+   ```bash
+   sam deploy --guided
+   ```
+   - Name: `smart-cushion-cloud`, Region: `ap-southeast-1`
 
-After deploy, SAM prints the **Outputs**. Copy the values:
+### 3. IoT Core Manual Routing (Post-Deploy)
+Because AWS SAM does not dynamically link IoT Rules to specific topics during automated deploy, you must set them up manually:
+1. Go to AWS Console > **AWS IoT Core → Message routing → Rules → Create Rule**.
+2. **Rule 1:** `SELECT * FROM 'cushion/+/summary'`, Action: Invoke `SmartCushion-ProcessSummary` Lambda.
+3. **Rule 2:** `SELECT * FROM 'cushion/+/event'`, Action: Invoke `SmartCushion-ProcessEvent` Lambda.
 
-| Output | Use in |
-|---|---|
-| `RestApiUrl` | `VITE_API_BASE_URL` in `smart-cushion-app/.env` |
-| `WsConnectFnArn`, etc. | API Gateway WebSocket manual setup (see below) |
+### 4. Application Integration
+Copy the Output ARNs provided by SAM at the end of deployment. Update your `smart-cushion-app` `.env` file with the new `RestApiUrl`.
 
-## IoT Rules (Manual — AWS Console)
 
-Go to **AWS IoT Core → Message routing → Rules → Create rule**:
+---
 
-### Rule 1: ProcessSummary
-- Rule name: `SmartCushionProcessSummary`
-- SQL: `SELECT * FROM 'cushion/+/summary'`
-- Action: **Invoke Lambda** → select `SmartCushion-ProcessSummary`
-
-### Rule 2: ProcessEvent
-- Rule name: `SmartCushionProcessEvent`
-- SQL: `SELECT * FROM 'cushion/+/event'`
-- Action: **Invoke Lambda** → select `SmartCushion-ProcessEvent`
-
-## API Gateway WebSocket (Manual — AWS Console)
-
-1. Go to **API Gateway → Create API → WebSocket API**
-2. Route selection: `$request.body.action`
-3. Add routes: `$connect`, `$disconnect`, `$default`
-4. Attach Lambda integrations from the SAM Outputs ARNs
-5. Deploy to stage `prod`
-6. Copy the WebSocket URL (`wss://xxx.execute-api.region.amazonaws.com/prod`)
-
-## Environment Variables
-
-### smart-cushion-fog/.env
-```env
-CLOUD_ENABLED=true
-AWS_ENDPOINT=xxxx-ats.iot.ap-southeast-1.amazonaws.com
-CLOUD_WS_URL=wss://xxxx.execute-api.ap-southeast-1.amazonaws.com/prod
-```
-
-### smart-cushion-app/.env
-```env
-VITE_API_BASE_URL=https://xxxx.execute-api.ap-southeast-1.amazonaws.com/prod
-VITE_DEVICE_ID=cushion-01
-```
-
-## Cost Estimate
-
-All services are within AWS Free Tier for this project:
-- Lambda: ~$0 (1M free invocations/month)
-- DynamoDB: ~$0 (25GB free)
-- API Gateway REST: ~$0 (1M free calls/month)
-- API Gateway WebSocket: ~$0 (1M free messages/month)
-- IoT Core: ~$0 (500K free messages/month)
+## 🎯 Conclusion
+The serverless architecture ensures infinite scalability with virtually zero baseline cost. By utilizing DynamoDB, IoT Core, and Lambda, the cloud easily manages the complex gamification economy (Gems and Gacha rolls) and long-term user history without the overhead of maintaining a dedicated monolithic server.
